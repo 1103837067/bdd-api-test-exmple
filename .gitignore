@@ -39,3 +39,8 @@ logs/
 *.tmp
 .cache/
 
+# K6 性能测试
+dist/k6/
+k6-reports/
+.env
+

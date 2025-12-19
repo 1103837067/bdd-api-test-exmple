@@ -225,32 +225,140 @@ pnpm format
 pnpm format:check
 ```
 
-## 扩展性设计
+## 新模块测试开发
 
-### 1. 新增 API 模块
+### 1. 创建测试目录结构
 
-1. 更新 `swagger.json`
-2. 运行 `pnpm generate:api` 重新生成客户端
-3. 创建对应的 Factory (`src/factories/xxx.factory.ts`)
-4. 编写测试用例 (`tests/xxx/`)
-
-### 2. 支持多环境
-
-在 `src/config/` 下添加环境配置文件：
-
-```typescript
-// test.config.staging.ts
-export const stagingConfig = {
-  baseURL: 'https://staging-api.example.com',
-  auth: { apiKey: 'staging-key' }
-};
+```bash
+tests/
+└── {module}/
+    ├── integration/      # 集成测试
+    ├── e2e/             # E2E 测试
+    └── performance/     # 性能测试
 ```
 
-### 3. 集成其他 Swagger API
+### 2. 创建 Factory
 
-1. 下载新的 `swagger.json`
-2. 修改 `generate:api` 脚本
-3. 复用所有基础设施（Fixtures、Validator、Helpers）
+```typescript
+// src/factories/{module}.factory.ts
+export class ModuleFactory {
+  static create(overrides = {}) {
+    return {
+      ...faker.datatype.json(),
+      ...overrides,
+    };
+  }
+}
+```
+
+### 3. 编写测试
+
+```typescript
+// tests/{module}/integration/crud.spec.ts
+import { test, expect } from '../../../src/fixtures/api.fixture';
+import { ModuleFactory } from '../../../src/factories/{module}.factory';
+
+test('创建资源', async ({ api }) => {
+  const data = ModuleFactory.create();
+  const res = await api.{module}.create(data);
+  expect(res.status).toBe(200);
+});
+```
+
+---
+
+## 性能测试
+
+### 环境要求
+
+```bash
+# 1. 安装 K6
+brew install k6
+
+# 2. 启动 Petstore API
+docker run -d -p 8080:8080 swaggerapi/petstore
+
+# 3. 启动 InfluxDB（可选）
+docker run -d -p 8086:8086 --name influxdb influxdb:1.8
+
+# 4. 启动 Grafana（可选）
+docker run -d -p 3000:3000 --name grafana grafana/grafana
+```
+
+### 运行性能测试
+
+```bash
+# 运行单个测试
+pnpm test:perf "tests/pet/performance/load.ts"
+
+# 运行所有性能测试
+pnpm test:perf "tests/pet/performance/*.ts"
+
+# 查看报告
+open k6-reports/load-report.html
+```
+
+### 性能测试类型
+
+| 测试 | 文件 | 用途 |
+|------|------|------|
+| 负载测试 | `load.ts` | 验证系统在预期负载下的性能 |
+| 压力测试 | `stress.ts` | 找到系统的性能极限 |
+| 峰值测试 | `spike.ts` | 验证系统应对突发流量的能力 |
+| 浸泡测试 | `soak.ts` | 发现内存泄漏和长期稳定性问题 |
+
+### 编写性能测试
+
+```typescript
+// tests/{module}/performance/load.ts
+import http from 'k6/http';
+import { check, sleep } from 'k6';
+import { testConfig } from '../../../src/config/test.config';
+import { ModuleFactory } from '../../../src/factories/{module}.factory';
+import { htmlReport } from '../../../packages/k6-reporter/dist/bundle.js';
+
+export const options = {
+  stages: [
+    { duration: '30s', target: 10 },
+    { duration: '2m', target: 50 },
+    { duration: '30s', target: 0 },
+  ],
+  thresholds: {
+    http_req_duration: ['p(95)<500'],
+    http_req_failed: ['rate<0.01'],
+  },
+};
+
+const baseURL = testConfig.baseURL + '/api';
+const headers = { 'Content-Type': 'application/json' };
+
+export default function () {
+  const data = ModuleFactory.create();
+  const res = http.post(`${baseURL}/{module}`, JSON.stringify(data), { headers });
+  
+  check(res, {
+    '创建成功': (r) => r.status === 200,
+  });
+  
+  sleep(1);
+}
+
+export function handleSummary(data: any) {
+  return {
+    'k6-reports/{module}-summary.json': JSON.stringify(data, null, 2),
+    'k6-reports/{module}-report.html': htmlReport(data, { 
+      title: '{Module} 性能测试报告',
+      theme: 'zh-cn'
+    }),
+  };
+}
+```
+
+### Grafana 可视化
+
+1. 配置 InfluxDB 数据源（InfluxQL，Database: k6）
+2. 导入仪表盘 ID: 2587
+3. 实时查看性能指标
 
 ## 测试覆盖
 

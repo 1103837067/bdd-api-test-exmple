@@ -11,6 +11,7 @@
     "test:user": "playwright test tests/user",
     "test:integration": "playwright test tests/**/integration",
     "test:e2e": "playwright test tests/**/e2e",
+    "test:perf": "node scripts/run-k6.cjs",
     "allure:generate": "allure generate allure-results -o allure-report --clean",
     "allure:serve": "allure serve allure-results",
     "report": "playwright show-report",
@@ -31,6 +32,7 @@
   "devDependencies": {
     "@faker-js/faker": "^9.3.0",
     "@playwright/test": "^1.49.0",
+    "@types/k6": "^1.4.0",
     "@types/node": "^25.0.3",
     "@typescript-eslint/eslint-plugin": "^6.21.0",
     "@typescript-eslint/parser": "^6.21.0",
@@ -40,10 +42,11 @@
     "allure-playwright": "^3.1.0",
     "axios": "^1.13.2",
     "eslint": "^8.57.1",
+    "glob": "^13.0.0",
     "prettier": "^3.3.3",
     "swagger-typescript-api": "^13.0.22",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "vite": "^7.3.0"
   },
   "packageManager": "pnpm@10.11.0+sha512.6540583f41cc5f628eb3d9773ecee802f4f9ef9923cc45b69890fb47991d4b092964694ec3a4f738a420c918a333062c8b925d312f42e4f0c263eb603551f977"
 }
-
