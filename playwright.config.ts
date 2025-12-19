@@ -1,36 +1,29 @@
 import { defineConfig } from '@playwright/test';
-import { testConfig } from './src/config/test.config';
+import { defineBddConfig } from 'playwright-bdd';
+
+const testDir = defineBddConfig({
+  features: 'tests/features/**/*.feature',
+  steps: ['tests/steps/**/*.ts', 'tests/fixtures/index.ts'],
+  outputDir: '.features-gen',
+});
 
 export default defineConfig({
-  testDir: './tests',
-  fullyParallel: false, // 顺序执行
+  testDir,
+  fullyParallel: false,
   forbidOnly: false,
-  retries: 0, // 不重试
-  workers: 1, // 单线程顺序执行
+  retries: 0,
+  workers: 1,
   reporter: [
     ['list'],
-    [
-      'allure-playwright',
-      {
-        outputFolder: 'allure-results',
-        detail: true,
-        suiteTitle: true,
-        categories: [
-          {
-            name: 'Integration Tests',
-            matchedStatuses: ['passed', 'failed'],
-          },
-          {
-            name: 'E2E Tests',
-            matchedStatuses: ['passed', 'failed'],
-          },
-        ],
-      },
-    ],
+    ['allure-playwright', {
+      outputFolder: 'allure-results',
+      detail: true,
+      suiteTitle: true,
+    }],
     ['html', { outputFolder: 'playwright-report', open: 'never' }],
   ],
   use: {
-    baseURL: testConfig.baseURL,
+    baseURL: 'http://localhost:8080',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
@@ -38,15 +31,8 @@ export default defineConfig({
       'Accept': 'application/json',
     },
   },
-  projects: [
-    {
-      name: 'api-tests',
-      testMatch: /.*\.spec\.ts/,
-    },
-  ],
-  timeout: testConfig.timeout.default,
+  timeout: 30000,
   expect: {
     timeout: 10000,
   },
 });
-
